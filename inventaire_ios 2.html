@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Inventaire">
+<title>Inventaire & Vues Éclatées (iPhone / iOS / PC)</title>
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #cbd5e1;
+    --text: #1e293b;
+    --highlight: #fef08a;
+    --danger: #ef4444;
+    --success: #16a34a;
+  }
+
+  * {
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  header {
+    background: #0f172a;
+    color: white;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  header h1 { margin: 0; font-size: 1.05rem; }
+  .header-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  button, .file-label-btn {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: 0.15s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 38px;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:active, .btn-primary:hover { background: var(--primary-hover); }
+  .btn-success { background: var(--success); color: white; }
+  .btn-success:active, .btn-success:hover { background: #15803d; }
+  .btn-secondary { background: #334155; color: white; }
+  .btn-secondary:active, .btn-secondary:hover { background: #475569; }
+  .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:active, .btn-outline:hover { background: #f8fafc; }
+  .btn-danger { background: var(--danger); color: white; padding: 6px 10px; font-size: 0.8rem; min-height: 32px; }
+
+  /* Input fichier visuellement masqué mais accessible nativement par Safari iOS */
+  .visually-hidden-input {
+    position: fixed;
+    top: -100px;
+    left: -100px;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .tabs-bar {
+    background: #e2e8f0;
+    padding: 8px 12px 0;
+    display: flex;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    align-items: center;
+    min-height: 46px;
+  }
+  .tab {
+    padding: 10px 14px;
+    background: #cbd5e1;
+    border-radius: 8px 8px 0 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+    user-select: none;
+    white-space: nowrap;
+    font-size: 0.9rem;
+  }
+  .tab.active { background: var(--card); color: var(--primary); font-weight: 700; box-shadow: 0 -2px 5px rgba(0,0,0,0.05); }
+  .tab-close { font-size: 0.85rem; color: #64748b; padding: 3px 6px; border-radius: 4px; }
+  .tab-close:hover, .tab-close:active { background: var(--danger); color: white; }
+  .add-tab-btn { background: transparent; color: var(--primary); font-weight: 700; font-size: 0.95rem; padding: 8px 12px; }
+
+  main {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 16px;
+    padding: 16px;
+    flex: 1;
+  }
+
+  /* Adaptation mobile / iPhone */
+  @media (max-width: 900px) {
+    main {
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 14px;
+    }
+    header h1 { width: 100%; font-size: 1.05rem; }
+  }
+
+  .panel {
+    background: var(--card);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  }
+  .panel-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    background: #f8fafc;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .panel-header h2 { margin: 0; font-size: 0.98rem; }
+  .panel-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .sub-images-bar {
+    display: flex;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #f1f5f9;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    align-items: center;
+  }
+  .img-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .img-chip.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+    font-weight: 600;
+  }
+  .img-chip img.thumb {
+    width: 26px;
+    height: 26px;
+    object-fit: cover;
+    border-radius: 4px;
+    background: #e2e8f0;
+  }
+  .img-chip-del {
+    margin-left: 4px;
+    font-size: 0.8rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .img-chip-del:hover, .img-chip-del:active { background: var(--danger); color: white; }
+
+  .image-workspace {
+    flex: 1;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    background: #f8fafc;
+    min-height: 220px;
+  }
+  .image-wrapper {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    background: white;
+  }
+  .image-wrapper.dragover {
+    border-color: var(--primary);
+    background: #eff6ff;
+  }
+  .image-wrapper img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    cursor: crosshair;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .empty-img-msg {
+    padding: 44px 20px;
+    text-align: center;
+    color: #64748b;
+    cursor: pointer;
+    display: block;
+  }
+
+  .pin {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: white;
+    border: 2.5px solid white;
+    font-size: 13px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    cursor: pointer;
+    z-index: 10;
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pin:hover, .pin.active {
+    background: #eab308;
+    color: #0f172a;
+    transform: translate(-50%, -50%) scale(1.2);
+    z-index: 20;
+  }
+
+  .table-container {
+    flex: 1;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    min-width: 560px;
+  }
+  th, td { padding: 8px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: #f8fafc; position: sticky; top: 0; font-weight: 600; z-index: 5; }
+  tr.highlighted { background-color: var(--highlight) !important; }
+
+  /* Police >= 16px sur mobile pour éviter le zoom automatique de Safari iOS */
+  td input {
+    width: 100%;
+    padding: 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    font-size: 16px;
+    color: var(--text);
+  }
+  @media (min-width: 901px) {
+    td input { font-size: 0.9rem; padding: 5px; }
+  }
+  td input:focus { border-color: var(--primary); background: white; outline: none; }
+
+  .col-rep { width: 58px; text-align: center; font-weight: bold; }
+  .col-vue { width: 95px; }
+  .col-qty { width: 70px; }
+  .col-act { width: 48px; text-align: center; }
+
+  .vue-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    background: #e0e7ff;
+    color: #1e40af;
+    cursor: pointer;
+    font-weight: 600;
+    max-width: 90px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .vue-none { color: #94a3b8; font-size: 0.85rem; }
+
+  .hint {
+    font-size: 0.8rem;
+    color: #64748b;
+    padding: 8px 14px;
+    background: #f8fafc;
+    border-top: 1px solid var(--border);
+    line-height: 1.4;
+  }
+
+  /* Fenêtre modale personnalisée (remplace prompt/confirm souvent bloqués dans Aperçu iOS) */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 9999;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: white;
+    border-radius: 14px;
+    width: 100%;
+    max-width: 400px;
+    padding: 20px;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+  }
+  .modal-title { margin: 0 0 8px; font-size: 1.05rem; font-weight: 700; color: #0f172a; }
+  .modal-msg { margin: 0 0 14px; font-size: 0.9rem; color: #475569; white-space: pre-line; }
+  .modal-input {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 16px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 16px;
+  }
+  .modal-input:focus { border-color: var(--primary); outline: none; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+  .print-header, .print-gallery { display: none; }
+
+  @media print {
+    @page { size: A4 portrait; margin: 12mm; }
+    body { height: auto; background: white; display: block; }
+    header, .tabs-bar, .sub-images-bar, .hint, .panel-header button, .panel-header label, .col-act, .empty-img-msg, #screenImageWorkspace, .modal-backdrop { display: none !important; }
+    
+    .print-header {
+      display: flex; justify-content: space-between; align-items: baseline;
+      border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 16px;
+    }
+    .print-header h1 { margin: 0; font-size: 16pt; color: #0f172a; }
+    .print-header span { font-size: 10pt; color: #475569; }
+
+    main { display: block; padding: 0; overflow: visible; }
+    .panel { border: none; box-shadow: none; overflow: visible; margin-bottom: 18px; display: block; }
+    .panel-header { background: none; border-bottom: 1px solid #94a3b8; padding: 4px 0; margin-bottom: 10px; }
+    .panel-header h2 { font-size: 12pt; }
+
+    .print-gallery {
+      display: flex; flex-wrap: wrap; gap: 14px; justify-content: center;
+    }
+    .print-img-card {
+      border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px;
+      break-inside: avoid; page-break-inside: avoid; text-align: center;
+      max-width: 100%;
+    }
+    .print-img-card-title { font-weight: 600; font-size: 9.5pt; margin-bottom: 6px; color: #0f172a; }
+    .print-img-wrap { position: relative; display: inline-block; }
+    .print-img-wrap img { max-height: 95mm; max-width: 100%; width: auto; display: block; }
+    .pin {
+      width: 20px; height: 20px; font-size: 9px;
+      background: #2563eb !important; color: white !important; border: 1.5px solid white !important;
+    }
+
+    .table-container { overflow: visible; }
+    table { font-size: 9.5pt; border: 1px solid #cbd5e1; min-width: 0; }
+    th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; border: 1px solid #cbd5e1; padding: 6px 8px; }
+    td { border: 1px solid #cbd5e1; padding: 4px 8px; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    td input { padding: 0; border: none; font-size: 9.5pt; }
+  }
+</style>
+</head>
+<body>
+
+<div class="print-header">
+  <h1 id="printTitle">Fiche Inventaire</h1>
+  <span id="printDate"></span>
+</div>
+
+<!-- Boîte de dialogue intégrée (100% compatible Safari iOS & Aperçu Fichiers) -->
+<div class="modal-backdrop" id="customModal">
+  <div class="modal-box">
+    <h3 class="modal-title" id="modalTitle">Confirmation</h3>
+    <p class="modal-msg" id="modalMsg"></p>
+    <input type="text" class="modal-input" id="modalInput" style="display:none" autocomplete="off">
+    <div class="modal-actions">
+      <button type="button" class="btn-outline" id="modalCancelBtn">Annuler</button>
+      <button type="button" class="btn-primary" id="modalOkBtn">Valider</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <h1>📦 Inventaire & Vues Éclatées</h1>
+  <div class="header-actions">
+    <button type="button" class="btn-success" onclick="printA4()">🖨️ PDF / Imprimer</button>
+    <button type="button" class="btn-secondary" onclick="createTab()">➕ Onglet</button>
+    <button type="button" class="btn-secondary" onclick="renameCurrentTab()">✏️ Renommer</button>
+    <button type="button" class="btn-secondary" onclick="exportData()">💾 Export JSON</button>
+    <label for="importFile" class="file-label-btn btn-secondary">📂 Import JSON</label>
+    <input type="file" id="importFile" class="visually-hidden-input" accept=".json,application/json,text/plain" onchange="importData(event)">
+  </div>
+</header>
+
+<div class="tabs-bar" id="tabsBar"></div>
+
+<main>
+  <section class="panel">
+    <div class="panel-header">
+      <h2>🖼️ Vues éclatées (<span id="imgCountLabel">0</span>)</h2>
+      <div class="panel-tools">
+        <button type="button" class="btn-outline" id="renameImgBtn" onclick="renameCurrentImage()" style="display:none">✏️ Nom vue</button>
+        <label for="imgInput" class="file-label-btn btn-primary">+ Ajouter photo(s)</label>
+        <input type="file" id="imgInput" class="visually-hidden-input" accept="image/*" multiple onchange="uploadImages(event)">
+      </div>
+    </div>
+
+    <div class="sub-images-bar" id="subImagesBar" style="display:none"></div>
+
+    <div class="image-workspace" id="screenImageWorkspace">
+      <div class="image-wrapper" id="imageWrapper">
+        <label for="imgInput" class="empty-img-msg" id="emptyImgMsg">
+          Touchez ici ou sur <strong>« + Ajouter photo(s) »</strong><br>
+          <small>(Photothèque iPhone, Appareil photo ou Fichiers)</small>
+        </label>
+        <img id="explodedImg" style="display:none" onclick="addPin(event)" alt="Vue éclatée">
+        <div id="pinsContainer"></div>
+      </div>
+    </div>
+
+    <div class="print-gallery" id="printGallery"></div>
+
+    <div class="hint">
+      📱 <strong>iPhone / iPad :</strong> Touchez l'image pour poser un repère. Touchez une pastille pour voir la pièce, ou appuyez longuement dessus pour la supprimer (mdp : AFAG).
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2>📋 Nomenclature (<span id="currentTabTitle"></span>)</h2>
+      <div class="panel-tools">
+        <button type="button" class="btn-outline" onclick="exportCalc()">📤 Export Calc</button>
+        <label for="importCalcFile" class="file-label-btn btn-outline">📥 Import Calc</label>
+        <input type="file" id="importCalcFile" class="visually-hidden-input" accept=".ods,.csv,.txt,text/csv,text/plain" onchange="importCalc(event)">
+        <button type="button" class="btn-primary" onclick="addRow()">+ Ligne</button>
+      </div>
+    </div>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th class="col-rep">Rep.</th>
+            <th class="col-vue">Vue</th>
+            <th>Référence</th>
+            <th>Désignation</th>
+            <th class="col-qty">Qté</th>
+            <th>Emplacement / Note</th>
+            <th class="col-act"></th>
+          </tr>
+        </thead>
+        <tbody id="bomBody"></tbody>
+      </table>
+    </div>
+    <div class="hint">
+      🔍 Touchez le badge bleu <strong>Vue</strong> pour afficher l'image associée à la pièce.
+    </div>
+  </section>
+</main>
+
+<script>
+  const DELETE_PASSWORD = "AFAG";
+
+  // Système de modales HTML (fonctionne même dans l'aperçu rapide iOS où window.prompt est bloqué)
+  function showModal({ title, message, showInput = false, defaultValue = '', isPassword = false, okText = 'Valider', cancelText = 'Annuler' }) {
+    return new Promise((resolve) => {
+      const backdrop = document.getElementById('customModal');
+      const titleEl = document.getElementById('modalTitle');
+      const msgEl = document.getElementById('modalMsg');
+      const inputEl = document.getElementById('modalInput');
+      const okBtn = document.getElementById('modalOkBtn');
+      const cancelBtn = document.getElementById('modalCancelBtn');
+
+      titleEl.textContent = title || 'Confirmation';
+      msgEl.textContent = message || '';
+      okBtn.textContent = okText;
+      cancelBtn.textContent = cancelText;
+      cancelBtn.style.display = cancelText ? 'inline-flex' : 'none';
+
+      if (showInput) {
+        inputEl.style.display = 'block';
+        inputEl.type = isPassword ? 'password' : 'text';
+        inputEl.value = defaultValue;
+      } else {
+        inputEl.style.display = 'none';
+      }
+
+      backdrop.classList.add('open');
+      if (showInput) {
+        setTimeout(() => { inputEl.focus(); inputEl.select(); }, 50);
+      }
+
+      function cleanup(result) {
+        backdrop.classList.remove('open');
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+        inputEl.onkeydown = null;
+        resolve(result);
+      }
+
+      okBtn.onclick = () => cleanup(showInput ? inputEl.value : true);
+      cancelBtn.onclick = () => cleanup(showInput ? null : false);
+      inputEl.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); cleanup(inputEl.value); }
+        if (e.key === 'Escape') { e.preventDefault(); cleanup(null); }
+      };
+    });
+  }
+
+  function uiAlert(message, title = 'Information') {
+    return showModal({ title, message, showInput: false, okText: 'OK', cancelText: '' });
+  }
+
+  function uiConfirm(message, title = 'Confirmation') {
+    return showModal({ title, message, showInput: false, okText: 'Oui', cancelText: 'Non' });
+  }
+
+  function uiPrompt(message, defaultValue = '', title = 'Saisie', isPassword = false) {
+    return showModal({ title, message, showInput: true, defaultValue, isPassword });
+  }
+
+  async function verifyDeletePassword(actionLabel) {
+    const pwd = await uiPrompt(`Action protégée : ${actionLabel}\nEntrez le mot de passe :`, '', '🔒 Sécurité', true);
+    if (pwd === null) return false;
+    if (pwd !== DELETE_PASSWORD) {
+      await uiAlert("Mot de passe incorrect. Action annulée.", "❌ Accès refusé");
+      return false;
+    }
+    return true;
+  }
+
+  // Stockage hybride IndexedDB (capacité énorme sur iPhone/Safari) + fallback mémoire
+  const DB_NAME = 'InventaireEclateDB';
+  const STORE_NAME = 'appState';
+  let idb = null;
+
+  function openDatabase() {
+    return new Promise((resolve) => {
+      if (!window.indexedDB) { resolve(null); return; }
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME);
+        }
+      };
+      req.onsuccess = (e) => resolve(e.target.result);
+      req.onerror = () => resolve(null);
+    });
+  }
+
+  function loadFromStorage() {
+    return new Promise((resolve) => {
+      if (!idb) {
+        try {
+          const raw = localStorage.getItem('inventaire_eclate_v2');
+          resolve(raw ? JSON.parse(raw) : null);
+        } catch (e) { resolve(null); }
+        return;
+      }
+      const tx = idb.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.get('mainData');
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  }
+
+  function save() {
+    if (idb) {
+      try {
+        const tx = idb.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(appData, 'mainData');
+      } catch (e) { console.warn("Erreur sauvegarde IndexedDB", e); }
+    }
+    try {
+      localStorage.setItem('inventaire_eclate_v2', JSON.stringify(appData));
+    } catch (e) { /* Ignoré si quota localStorage atteint, IndexedDB prend le relais */ }
+  }
+
+  let appData = {
+    activeTabId: 'tab_1',
+    tabs: [
+      {
+        id: 'tab_1',
+        name: 'Exemple - Moteur',
+        activeImageId: null,
+        images: [],
+        items: [
+          { id: 1, rep: '1', ref: 'MOT-001', name: 'Bloc cylindre', qty: 1, note: 'Étagère A2', imageId: null, x: null, y: null },
+          { id: 2, rep: '2', ref: 'VIS-M8', name: 'Vis de culasse M8', qty: 8, note: 'Bac rouge 4', imageId: null, x: null, y: null }
+        ]
+      }
+    ]
+  };
+
+  function normalizeData(parsed) {
+    if (!parsed || !Array.isArray(parsed.tabs) || parsed.tabs.length === 0) return null;
+    parsed.tabs.forEach(t => {
+      if (!Array.isArray(t.images)) {
+        t.images = [];
+        if (t.image) {
+          const imgId = 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+          t.images.push({ id: imgId, name: 'Vue 1', data: t.image });
+          t.activeImageId = imgId;
+          (t.items || []).forEach(it => {
+            if (it.x !== null && it.y !== null) it.imageId = imgId;
+          });
+        }
+        delete t.image;
+      }
+      if (!t.activeImageId && t.images.length > 0) {
+        t.activeImageId = t.images[0].id;
+      }
+    });
+    if (!parsed.activeTabId) parsed.activeTabId = parsed.tabs[0].id;
+    return parsed;
+  }
+
+  function getActiveTab() {
+    return appData.tabs.find(t => t.id === appData.activeTabId) || appData.tabs[0];
+  }
+
+  function getActiveImage(tab) {
+    if (!tab || !tab.images || tab.images.length === 0) return null;
+    return tab.images.find(img => img.id === tab.activeImageId) || tab.images[0];
+  }
+
+  function render() {
+    renderTabs();
+    const tab = getActiveTab();
+    if (!tab) return;
+
+    document.getElementById('currentTabTitle').textContent = tab.name;
+    document.getElementById('imgCountLabel').textContent = tab.images.length;
+
+    const subBar = document.getElementById('subImagesBar');
+    const renameImgBtn = document.getElementById('renameImgBtn');
+    const activeImg = getActiveImage(tab);
+
+    if (tab.images.length > 0) {
+      subBar.style.display = 'flex';
+      renameImgBtn.style.display = 'inline-flex';
+      subBar.innerHTML = '';
+
+      tab.images.forEach((imgObj, idx) => {
+        const chip = document.createElement('div');
+        chip.className = 'img-chip' + (activeImg && imgObj.id === activeImg.id ? ' active' : '');
+        chip.onclick = () => {
+          tab.activeImageId = imgObj.id;
+          save();
+          render();
+        };
+
+        const thumb = document.createElement('img');
+        thumb.className = 'thumb';
+        thumb.src = imgObj.data;
+        chip.appendChild(thumb);
+
+        const label = document.createElement('span');
+        label.textContent = imgObj.name || `Vue ${idx + 1}`;
+        chip.appendChild(label);
+
+        const del = document.createElement('span');
+        del.className = 'img-chip-del';
+        del.textContent = '✕';
+        del.onclick = async (e) => {
+          e.stopPropagation();
+          if (!(await verifyDeletePassword(`Suppression de l'image "${imgObj.name}"`))) return;
+          tab.images = tab.images.filter(im => im.id !== imgObj.id);
+          tab.items.forEach(it => {
+            if (it.imageId === imgObj.id) {
+              it.imageId = null;
+              it.x = null;
+              it.y = null;
+            }
+          });
+          tab.activeImageId = tab.images.length > 0 ? tab.images[0].id : null;
+          save();
+          render();
+        };
+        chip.appendChild(del);
+
+        subBar.appendChild(chip);
+      });
+    } else {
+      subBar.style.display = 'none';
+      renameImgBtn.style.display = 'none';
+    }
+
+    const imgEl = document.getElementById('explodedImg');
+    const emptyMsg = document.getElementById('emptyImgMsg');
+    if (activeImg) {
+      imgEl.src = activeImg.data;
+      imgEl.style.display = 'block';
+      emptyMsg.style.display = 'none';
+    } else {
+      imgEl.removeAttribute('src');
+      imgEl.style.display = 'none';
+      emptyMsg.style.display = 'block';
+    }
+
+    const pinsContainer = document.getElementById('pinsContainer');
+    const bomBody = document.getElementById('bomBody');
+    pinsContainer.innerHTML = '';
+    bomBody.innerHTML = '';
+
+    tab.items.forEach((item, index) => {
+      if (activeImg && item.imageId === activeImg.id && item.x !== null && item.y !== null) {
+        const pin = document.createElement('div');
+        pin.className = 'pin';
+        pin.textContent = item.rep || '?';
+        pin.style.left = item.x + '%';
+        pin.style.top = item.y + '%';
+        pin.dataset.id = item.id;
+
+        pin.onmouseenter = () => highlightItem(item.id, true);
+        pin.onmouseleave = () => highlightItem(item.id, false);
+
+        // Gestion appui long sur iPhone pour supprimer un repère + clic court pour aller à la ligne
+        let pressTimer = null;
+        let longPressed = false;
+
+        pin.addEventListener('touchstart', () => {
+          longPressed = false;
+          highlightItem(item.id, true);
+          pressTimer = setTimeout(async () => {
+            longPressed = true;
+            if (await verifyDeletePassword(`Suppression du repère ${item.rep}`)) {
+              item.imageId = null;
+              item.x = null;
+              item.y = null;
+              save();
+              render();
+            }
+          }, 650);
+        }, { passive: true });
+
+        pin.addEventListener('touchend', () => {
+          clearTimeout(pressTimer);
+        });
+
+        pin.onclick = (e) => {
+          e.stopPropagation();
+          if (longPressed) return;
+          highlightItem(item.id, true);
+          const row = document.querySelector(`tr[data-id="${item.id}"]`);
+          if (row) {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const rowInput = row.querySelector(`input[data-field="name"]`);
+            if (rowInput) rowInput.focus();
+          }
+        };
+
+        pin.oncontextmenu = async (e) => {
+          e.preventDefault();
+          if (!(await verifyDeletePassword(`Suppression du repère ${item.rep}`))) return;
+          item.imageId = null;
+          item.x = null;
+          item.y = null;
+          save();
+          render();
+        };
+
+        pinsContainer.appendChild(pin);
+      }
+
+      const linkedImg = tab.images.find(im => im.id === item.imageId);
+      const vueHtml = linkedImg
+        ? `<span class="vue-badge" onclick="selectImageById('${linkedImg.id}')">${escapeHtml(linkedImg.name)}</span>`
+        : `<span class="vue-none">—</span>`;
+
+      const tr = document.createElement('tr');
+      tr.dataset.id = item.id;
+      tr.onmouseenter = () => highlightItem(item.id, true);
+      tr.onmouseleave = () => highlightItem(item.id, false);
+
+      tr.innerHTML = `
+        <td class="col-rep"><input type="text" value="${escapeHtml(item.rep)}" data-field="rep" oninput="updateItem(${index}, 'rep', this.value)" style="text-align:center; font-weight:bold;"></td>
+        <td class="col-vue">${vueHtml}</td>
+        <td><input type="text" value="${escapeHtml(item.ref)}" placeholder="Réf..." oninput="updateItem(${index}, 'ref', this.value)"></td>
+        <td><input type="text" value="${escapeHtml(item.name)}" data-field="name" placeholder="Pièce..." oninput="updateItem(${index}, 'name', this.value)"></td>
+        <td class="col-qty"><input type="number" inputmode="numeric" min="0" value="${item.qty}" oninput="updateItem(${index}, 'qty', this.value)"></td>
+        <td><input type="text" value="${escapeHtml(item.note)}" placeholder="Note..." oninput="updateItem(${index}, 'note', this.value)"></td>
+        <td class="col-act"><button type="button" class="btn-danger" onclick="deleteRow(${index})">✕</button></td>
+      `;
+      bomBody.appendChild(tr);
+    });
+  }
+
+  function selectImageById(imgId) {
+    const tab = getActiveTab();
+    tab.activeImageId = imgId;
+    save();
+    render();
+    document.getElementById('screenImageWorkspace').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function renameCurrentImage() {
+    const tab = getActiveTab();
+    const imgObj = getActiveImage(tab);
+    if (!imgObj) return;
+    const newName = await uiPrompt("Nom de cette vue :", imgObj.name, "Renommer la vue");
+    if (newName && newName.trim()) {
+      imgObj.name = newName.trim();
+      save();
+      render();
+    }
+  }
+
+  function renderTabs() {
+    const bar = document.getElementById('tabsBar');
+    bar.innerHTML = '';
+
+    appData.tabs.forEach(tab => {
+      const div = document.createElement('div');
+      div.className = 'tab' + (tab.id === appData.activeTabId ? ' active' : '');
+      div.onclick = () => {
+        appData.activeTabId = tab.id;
+        save();
+        render();
+      };
+
+      const title = document.createElement('span');
+      title.textContent = tab.name;
+      div.appendChild(title);
+
+      if (appData.tabs.length > 1) {
+        const close = document.createElement('span');
+        close.className = 'tab-close';
+        close.textContent = '✕';
+        close.onclick = async (e) => {
+          e.stopPropagation();
+          if (!(await verifyDeletePassword(`Suppression de l'onglet "${tab.name}"`))) return;
+          appData.tabs = appData.tabs.filter(t => t.id !== tab.id);
+          if (appData.activeTabId === tab.id) {
+            appData.activeTabId = appData.tabs[0].id;
+          }
+          save();
+          render();
+        };
+        div.appendChild(close);
+      }
+      bar.appendChild(div);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'add-tab-btn';
+    addBtn.textContent = '+ Nouvel objet';
+    addBtn.onclick = createTab;
+    bar.appendChild(addBtn);
+  }
+
+  async function createTab() {
+    const name = await uiPrompt("Nom du type d'objet (ex: Pompe, Vélo, Perceuse) :", "", "Nouvel onglet");
+    if (!name || !name.trim()) return;
+    const newId = 'tab_' + Date.now();
+    appData.tabs.push({ id: newId, name: name.trim(), activeImageId: null, images: [], items: [] });
+    appData.activeTabId = newId;
+    save();
+    render();
+  }
+
+  async function renameCurrentTab() {
+    const tab = getActiveTab();
+    const newName = await uiPrompt("Nouveau nom de l'onglet :", tab.name, "Renommer l'onglet");
+    if (newName && newName.trim()) {
+      tab.name = newName.trim();
+      save();
+      render();
+    }
+  }
+
+  function printA4() {
+    const tab = getActiveTab();
+    document.getElementById('printTitle').textContent = 'Inventaire : ' + tab.name;
+    document.getElementById('printDate').textContent = 'Édité le ' + new Date().toLocaleDateString('fr-FR');
+
+    const gallery = document.getElementById('printGallery');
+    gallery.innerHTML = '';
+
+    tab.images.forEach(imgObj => {
+      const card = document.createElement('div');
+      card.className = 'print-img-card';
+
+      const title = document.createElement('div');
+      title.className = 'print-img-card-title';
+      title.textContent = imgObj.name;
+      card.appendChild(title);
+
+      const wrap = document.createElement('div');
+      wrap.className = 'print-img-wrap';
+
+      const im = document.createElement('img');
+      im.src = imgObj.data;
+      wrap.appendChild(im);
+
+      tab.items.filter(it => it.imageId === imgObj.id && it.x !== null && it.y !== null).forEach(it => {
+        const pin = document.createElement('div');
+        pin.className = 'pin';
+        pin.textContent = it.rep || '?';
+        pin.style.left = it.x + '%';
+        pin.style.top = it.y + '%';
+        wrap.appendChild(pin);
+      });
+
+      card.appendChild(wrap);
+      gallery.appendChild(card);
+    });
+
+    window.print();
+  }
+
+  // Téléchargement compatible Safari iOS (navigator.share si disponible ou téléchargement direct)
+  async function downloadFileIOSCompatible(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const dl = document.createElement('a');
+    dl.href = url;
+    dl.download = filename;
+    document.body.appendChild(dl);
+    dl.click();
+    dl.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  function exportCalc() {
+    const tab = getActiveTab();
+    const safeName = tab.name.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    let rowsXml = `
+      <table:table-row>
+        <table:table-cell office:value-type="string"><text:p>Repère</text:p></table:table-cell>
+        <table:table-cell office:value-type="string"><text:p>Vue</text:p></table:table-cell>
+        <table:table-cell office:value-type="string"><text:p>Référence</text:p></table:table-cell>
+        <table:table-cell office:value-type="string"><text:p>Désignation</text:p></table:table-cell>
+        <table:table-cell office:value-type="string"><text:p>Quantité</text:p></table:table-cell>
+        <table:table-cell office:value-type="string"><text:p>Emplacement / Note</text:p></table:table-cell>
+      </table:table-row>`;
+
+    tab.items.forEach(item => {
+      const qtyNum = Number(item.qty) || 0;
+      const linkedImg = tab.images.find(im => im.id === item.imageId);
+      const vueName = linkedImg ? linkedImg.name : '';
+      rowsXml += `
+      <table:table-row>
+        <table:table-cell office:value-type="string"><text:p>${escapeXml(item.rep)}</text:p></table:table-cell>
+        <table:table-cell office:value-type="string"><text:p>${escapeXml(vueName)}</text:p></table:table-cell>
+        <table:table-cell office:value-type="string"><text:p>${escapeXml(item.ref)}</text:p></table:table-cell>
+        <table:table-cell office:value-type="string"><text:p>${escapeXml(item.name)}</text:p></table:table-cell>
+        <table:table-cell office:value-type="float" office:value="${qtyNum}"><text:p>${qtyNum}</text:p></table:table-cell>
+        <table:table-cell office:value-type="string"><text:p>${escapeXml(item.note)}</text:p></table:table-cell>
+      </table:table-row>`;
+    });
+
+    const odsXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+  xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+  office:version="1.2" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+  <office:body>
+    <office:spreadsheet>
+      <table:table table:name="${escapeXml(tab.name)}">
+        ${rowsXml}
+      </table:table>
+    </office:spreadsheet>
+  </office:body>
+</office:document>`;
+
+    const blob = new Blob([odsXml], { type: 'application/vnd.oasis.opendocument.spreadsheet' });
+    downloadFileIOSCompatible(blob, `nomenclature_${safeName}.ods`);
+  }
+
+  async function importCalc(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const ext = file.name.split('.').pop().toLowerCase();
+    try {
+      let rows = [];
+      if (ext === 'ods') {
+        rows = await parseOdsFile(file);
+      } else {
+        const text = await file.text();
+        rows = parseCsvText(text);
+      }
+
+      if (!rows.length) {
+        await uiAlert("Aucune donnée exploitable trouvée dans ce fichier.");
+        event.target.value = '';
+        return;
+      }
+
+      const headerRow = rows[0].map(c => (c || '').toLowerCase());
+      const hasVueCol = headerRow[1] && headerRow[1].includes('vue');
+      if (headerRow[0] && (headerRow[0].includes('rep') || headerRow[0].includes('n°') || headerRow[0].includes('num'))) {
+        rows.shift();
+      }
+
+      const tab = getActiveTab();
+      const replace = tab.items.length > 0 && await uiConfirm("Voulez-vous REMPLACER la nomenclature actuelle ?\n(Choisissez 'Non' pour ajouter à la suite)");
+      if (replace) {
+        if (!(await verifyDeletePassword("Remplacement de la nomenclature existante"))) {
+          event.target.value = '';
+          return;
+        }
+        tab.items = [];
+      }
+
+      rows.forEach((cols, i) => {
+        if (cols.every(c => !c || !c.trim())) return;
+        const offset = hasVueCol ? 1 : 0;
+        tab.items.push({
+          id: Date.now() + i,
+          rep: (cols[0] || String(tab.items.length + 1)).trim(),
+          ref: (cols[1 + offset] || '').trim(),
+          name: (cols[2 + offset] || '').trim(),
+          qty: Number(cols[3 + offset]) || 1,
+          note: (cols[4 + offset] || '').trim(),
+          imageId: null,
+          x: null,
+          y: null
+        });
+      });
+
+      save();
+      render();
+      await uiAlert(`${rows.length} ligne(s) importée(s) avec succès !`);
+    } catch (err) {
+      await uiAlert("Impossible de lire ce fichier Calc. Essayez d'exporter en CSV depuis Calc.");
+    }
+    event.target.value = '';
+  }
+
+  function parseCsvText(text) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+    if (!lines.length) return [];
+    const sep = (lines[0].split(';').length >= lines[0].split(',').length) ? ';' : ',';
+
+    return lines.map(line => {
+      const result = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === sep && !inQuotes) {
+          result.push(cur);
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur);
+      return result;
+    });
+  }
+
+  async function parseOdsFile(file) {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let xmlText = '';
+
+    if (bytes[0] === 0x50 && bytes[1] === 0x4B) {
+      xmlText = await extractContentXmlFromZip(bytes);
+    } else {
+      xmlText = new TextDecoder('utf-8').decode(bytes);
+    }
+
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xmlText, 'application/xml');
+    const tableRows = Array.from(doc.getElementsByTagNameNS('*', 'table-row'));
+    const parsedRows = [];
+
+    for (const tr of tableRows) {
+      const cells = Array.from(tr.getElementsByTagNameNS('*', 'table-cell'));
+      const rowValues = [];
+      for (const cell of cells) {
+        const repeat = parseInt(cell.getAttribute('table:number-columns-repeated') || '1', 10);
+        const text = Array.from(cell.getElementsByTagNameNS('*', 'p')).map(p => p.textContent).join(' ');
+        const count = Math.min(repeat, 10);
+        for (let r = 0; r < count; r++) {
+          rowValues.push(text);
+        }
+      }
+      if (rowValues.some(v => v.trim() !== '')) {
+        parsedRows.push(rowValues);
+      }
+    }
+    return parsedRows;
+  }
+
+  async function extractContentXmlFromZip(bytes) {
+    const view = new DataView(bytes.buffer);
+    let offset = 0;
+    while (offset < bytes.length - 30) {
+      const sig = view.getUint32(offset, true);
+      if (sig !== 0x04034b50) break;
+      const method = view.getUint16(offset + 8, true);
+      const compSize = view.getUint32(offset + 18, true);
+      const nameLen = view.getUint16(offset + 26, true);
+      const extraLen = view.getUint16(offset + 28, true);
+      const fileName = new TextDecoder('utf-8').decode(bytes.slice(offset + 30, offset + 30 + nameLen));
+      const dataStart = offset + 30 + nameLen + extraLen;
+      const compData = bytes.slice(dataStart, dataStart + compSize);
+
+      if (fileName === 'content.xml') {
+        if (method === 0) {
+          return new TextDecoder('utf-8').decode(compData);
+        } else if (method === 8 && typeof DecompressionStream !== 'undefined') {
+          const ds = new DecompressionStream('deflate-raw');
+          const stream = new Blob([compData]).stream().pipeThrough(ds);
+          return await new Response(stream).text();
+        }
+      }
+      offset = dataStart + compSize;
+    }
+    throw new Error("content.xml introuvable");
+  }
+
+  // Chargement d'images optimisé pour photos iPhone (12MP/48MP) via createObjectURL
+  async function processImageFiles(fileList) {
+    const files = Array.from(fileList || []).filter(f => (f.type && f.type.startsWith('image/')) || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name));
+    if (!files.length) {
+      await uiAlert("Veuillez sélectionner au moins une image (JPG, PNG, WEBP, photo iPhone...).");
+      return;
+    }
+
+    const tab = getActiveTab();
+    let loadedCount = 0;
+
+    files.forEach((file, idx) => {
+      const objUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function() {
+        const maxDim = 1400;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+          else { w = Math.round((w * maxDim) / h); h = maxDim; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(objUrl);
+
+        const baseName = file.name.replace(/\.[^.]+$/, '') || `Vue ${tab.images.length + 1}`;
+        const newImgId = 'img_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5);
+        tab.images.push({
+          id: newImgId,
+          name: baseName,
+          data: canvas.toDataURL('image/jpeg', 0.80)
+        });
+        tab.activeImageId = newImgId;
+
+        loadedCount++;
+        if (loadedCount === files.length) {
+          save();
+          render();
+        }
+      };
+      img.onerror = async function() {
+        URL.revokeObjectURL(objUrl);
+        await uiAlert(`Le format de "${file.name}" n'est pas décodable directement. Sur iPhone, réglez Appareil photo > Formats > Le plus compatible (JPEG).`);
+      };
+      img.src = objUrl;
+    });
+  }
+
+  function uploadImages(event) {
+    processImageFiles(event.target.files);
+    event.target.value = '';
+  }
+
+  const wrapper = document.getElementById('imageWrapper');
+  wrapper.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    wrapper.classList.add('dragover');
+  });
+  wrapper.addEventListener('dragleave', () => wrapper.classList.remove('dragover'));
+  wrapper.addEventListener('drop', (e) => {
+    e.preventDefault();
+    wrapper.classList.remove('dragover');
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      processImageFiles(e.dataTransfer.files);
+    }
+  });
+
+  async function addPin(event) {
+    const tab = getActiveTab();
+    const activeImg = getActiveImage(tab);
+    if (!activeImg) return;
+
+    const img = document.getElementById('explodedImg');
+    const rect = img.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 100;
+    const y = ((event.clientY - rect.top) / rect.height) * 100;
+
+    const nextRep = String(tab.items.length + 1);
+    const rep = await uiPrompt("Numéro ou code du repère sur cette image :", nextRep, "Nouveau repère");
+    if (rep === null) return;
+
+    const existing = tab.items.find(i => i.rep === rep.trim() && (i.x === null || !i.imageId));
+    if (existing) {
+      existing.imageId = activeImg.id;
+      existing.x = x.toFixed(2);
+      existing.y = y.toFixed(2);
+    } else {
+      tab.items.push({
+        id: Date.now(),
+        rep: rep.trim() || nextRep,
+        ref: '',
+        name: '',
+        qty: 1,
+        note: '',
+        imageId: activeImg.id,
+        x: x.toFixed(2),
+        y: y.toFixed(2)
+      });
+    }
+    save();
+    render();
+  }
+
+  function addRow() {
+    const tab = getActiveTab();
+    tab.items.push({
+      id: Date.now(),
+      rep: String(tab.items.length + 1),
+      ref: '',
+      name: '',
+      qty: 1,
+      note: '',
+      imageId: null,
+      x: null,
+      y: null
+    });
+    save();
+    render();
+  }
+
+  function updateItem(index, field, value) {
+    const tab = getActiveTab();
+    tab.items[index][field] = value;
+    save();
+    if (field === 'rep') {
+      const pin = document.querySelector(`.pin[data-id="${tab.items[index].id}"]`);
+      if (pin) pin.textContent = value || '?';
+    }
+  }
+
+  async function deleteRow(index) {
+    const tab = getActiveTab();
+    const item = tab.items[index];
+    if (!(await verifyDeletePassword(`Suppression de la ligne "${item.rep} - ${item.name || 'Sans nom'}"`))) return;
+    tab.items.splice(index, 1);
+    save();
+    render();
+  }
+
+  function highlightItem(id, state) {
+    const row = document.querySelector(`tr[data-id="${id}"]`);
+    const pin = document.querySelector(`.pin[data-id="${id}"]`);
+    if (row) row.classList.toggle('highlighted', state);
+    if (pin) pin.classList.toggle('active', state);
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+    downloadFileIOSCompatible(blob, "inventaire_sauvegarde.json");
+  }
+
+  async function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (!(await verifyDeletePassword("Écrasement des données actuelles par un fichier JSON"))) {
+      event.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async function(e) {
+      try {
+        const parsed = normalizeData(JSON.parse(e.target.result));
+        if (parsed) {
+          appData = parsed;
+          save();
+          render();
+          await uiAlert("Sauvegarde JSON chargée avec succès !");
+        } else {
+          await uiAlert("Ce fichier JSON ne contient pas d'onglets valides.");
+        }
+      } catch (err) {
+        await uiAlert("Fichier de sauvegarde invalide.");
+      }
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function escapeXml(str) {
+    return String(str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  }
+
+  // Initialisation asynchrone avec IndexedDB
+  (async function init() {
+    idb = await openDatabase();
+    const stored = await loadFromStorage();
+    const normalized = normalizeData(stored);
+    if (normalized) {
+      appData = normalized;
+    }
+    render();
+  })();
+</script>
+</body>
+</html>

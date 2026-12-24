@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Inventaire</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Inventaire">
+<meta name="color-scheme" content="light dark">
+<style>
+:root{--bg:#f2f0ea;--card:#fff;--ink:#1d2320;--mute:#6b736e;--line:#dcd9cf;--acc:#1f6f5b;--accInk:#fff;--r:12px}
+@media (prefers-color-scheme:dark){:root{--bg:#141815;--card:#1e2420;--ink:#ecefe9;--mute:#9aa49d;--line:#333b36;--acc:#4fb596;--accInk:#0c1511}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 12px) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 14px 8px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h1 small{font-size:13px;font-weight:500;color:var(--mute);white-space:nowrap}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:8px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .25s}
+input,select,button{font:inherit;color:inherit}
+input[type=search],select{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);font-size:16px;-webkit-appearance:none;appearance:none}
+main{padding:10px 14px}
+.btn{min-height:44px;padding:0 16px;border:0;border-radius:var(--r);background:var(--acc);color:var(--accInk);font-weight:600}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.full{width:100%}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.panel h2{font-size:17px;margin:0 0 6px}
+.panel p{margin:0 0 10px;color:var(--mute);font-size:14px}
+label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.item{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+.item.on{border-left-color:var(--acc)}
+.info{flex:1;min-width:0}
+.nm{font-weight:600;overflow-wrap:anywhere}
+.sn{font-size:22px;font-weight:700;letter-spacing:.3px;color:var(--ink);margin-top:2px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.nm{font-size:15px;font-weight:500;color:var(--mute)}
+.pres{min-width:104px;min-height:44px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-size:15px}
+.item.on .pres{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+.foot{display:flex;gap:8px;margin-top:14px}
+.foot .btn{flex:1}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1><span id="title">Inventaire</span><small id="stat"></small></h1>
+  <div class="bar"><i id="prog"></i></div>
+  <input type="search" id="q" class="hide" placeholder="Rechercher un article ou un numéro" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+</header>
+<main>
+  <section id="import" class="panel">
+    <h2>Importer votre fichier</h2>
+    <p>Choisissez votre fichier .calc (ou .ods, .xlsx, .xls, .csv). La première ligne doit contenir les titres des colonnes.</p>
+    <input type="file" id="file" class="hide" accept="*/*">
+    <button class="btn full" id="pick">Choisir un fichier</button>
+    <div id="map" class="hide">
+      <label class="f">Colonne de l'article</label><select id="cName"></select>
+      <label class="f">Colonne du numéro</label><select id="cNum"></select>
+      <div style="margin-top:12px"><button class="btn full" id="go">Démarrer l'inventaire</button></div>
+    </div>
+    <p id="msg" style="margin:10px 0 0"></p>
+  </section>
+  <div id="list"></div>
+  <div id="tools" class="foot hide">
+    <button class="btn" id="pdf">Exporter en PDF</button>
+    <button class="btn sec" id="reset">Nouvel inventaire</button>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function(){
+var KEY='inventaire-simple-v1', S={items:[],name:'Inventaire'}, rows=[];
+var $=function(id){return document.getElementById(id)};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{var d=localStorage.getItem(KEY);if(d)S=JSON.parse(d)}catch(e){}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+/* Import */
+$('pick').onclick=function(){$('file').click()};
+$('file').onchange=function(e){
+  var f=e.target.files[0]; if(!f)return;
+  if(typeof XLSX==='undefined'){$('msg').textContent="La bibliothèque de lecture n'a pas pu se charger. Vérifiez votre connexion internet puis rechargez la page.";return}
+  $('msg').textContent='Lecture en cours…';
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var wb=XLSX.read(new Uint8Array(r.result),{type:'array'});
+      rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',blankrows:false});
+      if(rows.length<2)throw new Error('vide');
+      S.name=f.name.replace(/\.[^.]+$/,'');
+      fillMap();$('msg').textContent=(rows.length-1)+' lignes trouvées.';
+    }catch(err){$('msg').textContent="Fichier illisible. Enregistrez-le en .ods, .xlsx ou .csv depuis votre tableur puis réessayez."}
+  };
+  r.readAsArrayBuffer(f);
+};
+function fillMap(){
+  var h=rows[0].map(function(x,i){return String(x||'Colonne '+(i+1))});
+  var o=h.map(function(x,i){return '<option value="'+i+'">'+esc(x)+'</option>'}).join('');
+  $('cName').innerHTML=o;$('cNum').innerHTML=o;
+  function guess(re,d){var i=h.findIndex(function(x){return re.test(x)});return i<0?d:i}
+  $('cName').value=guess(/d[ée]sign|nom|article|libell|produit/i,0);
+  $('cNum').value=guess(/s[ée]rie|num|code|r[ée]f/i,Math.min(1,h.length-1));
+  $('map').classList.remove('hide');
+}
+$('go').onclick=function(){
+  var n=+$('cName').value,c=+$('cNum').value;
+  S.items=rows.slice(1).map(function(r){
+    return {name:String(r[n]).trim(),num:String(r[c]).trim(),ok:false};
+  }).filter(function(o){return o.name||o.num});
+  save();render();
+};
+
+/* Affichage */
+function counts(){var d=0;S.items.forEach(function(x){if(x.ok)d++});return d}
+function stat(){
+  var d=counts(),t=S.items.length;
+  $('stat').textContent=t?d+' présents sur '+t:'';
+  $('prog').style.width=t?Math.round(d/t*100)+'%':'0';
+}
+function render(){
+  var has=S.items.length>0, q=$('q').value.trim().toLowerCase(), out=[];
+  $('import').classList.toggle('hide',has);
+  $('tools').classList.toggle('hide',!has);
+  $('q').classList.toggle('hide',!has);
+  $('title').textContent=S.name;
+  S.items.forEach(function(it,i){
+    if(q&&(it.name+' '+it.num).toLowerCase().indexOf(q)<0)return;
+    out.push('<div class="item'+(it.ok?' on':'')+'" data-i="'+i+'"><div class="info"><div class="nm">'+esc(it.name)+'</div><div class="sn">'+esc(it.num)+'</div></div>'+
+      '<button class="pres" aria-pressed="'+it.ok+'">'+(it.ok?'✓ Présent':'Présent')+'</button></div>');
+  });
+  $('list').innerHTML=has?(out.join('')||'<div class="empty">Aucun résultat.</div>'):'';
+  stat();
+}
+$('q').oninput=render;
+$('list').addEventListener('click',function(e){
+  var b=e.target.closest('.pres');if(!b)return;
+  var el=b.closest('.item'),it=S.items[+el.dataset.i];
+  it.ok=!it.ok;save();
+  el.classList.toggle('on',it.ok);
+  b.textContent=it.ok?'✓ Présent':'Présent';
+  b.setAttribute('aria-pressed',it.ok);
+  stat();
+  if(navigator.vibrate)navigator.vibrate(8);
+});
+
+/* Export PDF */
+$('pdf').onclick=function(){
+  if(!window.jspdf){alert("L'export PDF n'a pas pu se charger. Vérifiez votre connexion internet puis rechargez la page.");return}
+  var doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+  var W=210,H=297,M=15,xN=M,xS=M+95,xP=W-M-28,wN=88,wS=xP-xS-4,y=0,page=0;
+  var d=counts(),t=S.items.length,date=new Date().toLocaleDateString('fr-FR');
+  function header(first){
+    page++;
+    if(first){
+      doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(S.name,M,M+6);
+      doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(90);
+      doc.text('Inventaire du '+date+'  -  '+d+' présents sur '+t+'  -  '+(t-d)+' manquants',M,M+13);
+      y=M+22;
+    }else y=M+4;
+    doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(10);
+    doc.setFillColor(31,111,91);doc.rect(M,y-5,W-2*M,8,'F');doc.setTextColor(255);
+    doc.text('Article',xN+2,y);doc.text('Numéro',xS,y);doc.text('Présent',xP,y);
+    doc.setTextColor(0);doc.setFont('helvetica','normal');y+=8;
+  }
+  function footer(){doc.setFontSize(8);doc.setTextColor(120);doc.text('Page '+page,W/2,H-8,{align:'center'});doc.setTextColor(0)}
+  header(true);
+  S.items.forEach(function(it,i){
+    doc.setFontSize(10);
+    var a=doc.splitTextToSize(it.name||'-',wN),b=doc.splitTextToSize(it.num||'-',wS);
+    var n=Math.max(a.length,b.length),h=n*4.6+3;
+    if(y+h>H-18){footer();doc.addPage();header(false)}
+    if(i%2===0){doc.setFillColor(243,241,235);doc.rect(M,y-4,W-2*M,h,'F')}
+    doc.text(a,xN+2,y);doc.text(b,xS,y);
+    doc.setFont('helvetica','bold');
+    if(it.ok){doc.setTextColor(31,111,91);doc.text('Présent',xP,y)}
+    else{doc.setTextColor(179,38,30);doc.text('Manquant',xP,y)}
+    doc.setTextColor(0);doc.setFont('helvetica','normal');
+    y+=h;
+  });
+  footer();
+  var name=S.name+'_'+new Date().toISOString().slice(0,10)+'.pdf';
+  var blob=doc.output('blob'),file=new File([blob],name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    navigator.share({files:[file],title:name}).catch(function(){});
+  }else{
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+    document.body.appendChild(a);a.click();a.remove();
+  }
+};
+
+$('reset').onclick=function(){
+  if(!confirm("Effacer cet inventaire et recommencer ? Pensez à l'exporter avant."))return;
+  S={items:[],name:'Inventaire'};save();$('map').classList.add('hide');$('file').value='';$('msg').textContent='';$('q').value='';render();
+};
+
+load();render();
+})();
+</script>
+</body>
+</html>
